@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>문제집 진도</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="진도">
+<meta name="theme-color" content="#D9DDD8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#D9DDD8; --paper-2:#CFD4CD; --ink:#191C19;
+    --muted:#7C837B; --hair:#A9B0A7; --mark:#2E2BD8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:Pretendard,system-ui,sans-serif;font-size:15px;line-height:1.5;
+    min-height:100vh;max-width:560px;margin:0 auto;
+    padding:0 18px calc(28px + env(safe-area-inset-bottom));
+  }
+  button{font-family:inherit;}
+
+  header{
+    position:sticky;top:0;z-index:5;background:var(--paper);
+    padding:calc(12px + env(safe-area-inset-top)) 0 12px;margin-bottom:16px;
+  }
+  /* 책 선택 줄 */
+  .shelf{
+    display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;
+    margin:0 -18px 14px;padding:0 18px 2px;
+  }
+  .shelf::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:0 0 auto;border:1px solid var(--hair);background:transparent;color:var(--ink);
+    border-radius:0;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap;
+    display:flex;align-items:baseline;gap:8px;
+    transition:background .12s ease,color .12s ease;
+  }
+  .chip i{font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .chip[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper);}
+  .chip[aria-selected="true"] i{color:var(--paper-2);}
+  .chip.add{font-family:"IBM Plex Mono",monospace;color:var(--mark);border-color:var(--mark);}
+  .chip:focus-visible{outline:2px solid var(--mark);outline-offset:2px;}
+
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  }
+  .eyebrow span:first-child{text-transform:none;letter-spacing:.02em;font-family:Pretendard,sans-serif;font-size:12px;}
+  .readout{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 10px;}
+  .pct{
+    font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(60px,20vw,108px);
+    line-height:.82;letter-spacing:-.055em;color:var(--mark);font-variant-numeric:tabular-nums;
+  }
+  .pct span{font-size:.3em;letter-spacing:0;margin-left:.08em;vertical-align:.9em;}
+  .count{font-family:"IBM Plex Mono",monospace;font-size:13px;text-align:right;padding-bottom:8px;white-space:nowrap;}
+  .count b{font-weight:500;}
+  .count em{font-style:normal;color:var(--muted);}
+  .bar{height:3px;background:var(--paper-2);position:relative;overflow:hidden;}
+  .bar i{position:absolute;inset:0 auto 0 0;width:0%;background:var(--mark);transition:width .35s cubic-bezier(.2,.7,.3,1);}
+
+  /* 추가 / 이름 변경 폼 */
+  #form{display:none;border:1px solid var(--ink);padding:14px;margin-bottom:18px;}
+  #form.open{display:block;}
+  #form h2{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.02em;}
+  .field{display:block;margin-bottom:10px;}
+  .field span{
+    display:block;font-family:"IBM Plex Mono",monospace;font-size:11px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;
+  }
+  .field input{
+    width:100%;background:var(--paper);border:1px solid var(--hair);color:var(--ink);
+    border-radius:0;padding:9px 10px;font-family:inherit;font-size:15px;
+  }
+  .field input:focus{outline:2px solid var(--mark);outline-offset:-1px;}
+  .actions{display:flex;gap:8px;margin-top:12px;}
+  .actions button{
+    flex:1;border-radius:0;padding:10px;font-size:13px;cursor:pointer;
+    border:1px solid var(--ink);background:transparent;color:var(--ink);
+  }
+  .actions button.primary{background:var(--ink);color:var(--paper);}
+  #formError{color:var(--mark);font-size:12px;min-height:16px;margin-top:2px;}
+
+  #grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;}
+  .q{
+    appearance:none;border:1px solid var(--hair);background:transparent;color:var(--ink);
+    aspect-ratio:1/1;min-height:42px;border-radius:0;padding:0;
+    font-family:"IBM Plex Mono",monospace;font-size:14px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:background .12s ease,color .12s ease,transform .12s ease;
+  }
+  .q:active{transform:scale(.9);}
+  .q[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper);}
+  .q:focus-visible{outline:2px solid var(--mark);outline-offset:2px;}
+
+  #empty{display:none;border:1px dashed var(--hair);padding:26px 18px;text-align:center;color:var(--muted);font-size:14px;}
+  #empty.open{display:block;}
+
+  footer{
+    margin-top:22px;padding-top:14px;border-top:1px solid var(--hair);
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+    font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);
+  }
+  .total{display:flex;align-items:center;gap:6px;}
+  .total input{
+    width:56px;background:transparent;border:1px solid var(--hair);color:var(--ink);
+    font-family:inherit;font-size:12px;padding:4px 6px;border-radius:0;text-align:center;
+  }
+  .links{display:flex;gap:14px;}
+  button.txt{
+    appearance:none;background:none;border:0;padding:4px 0;font-size:12px;color:var(--muted);
+    font-family:"IBM Plex Mono",monospace;cursor:pointer;text-decoration:underline;text-underline-offset:3px;
+  }
+  button.txt.danger{color:var(--mark);}
+  #status{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-top:10px;min-height:16px;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="shelf" id="shelf" role="tablist"></div>
+  <div class="eyebrow"><span id="label">—</span><span id="overall"></span></div>
+  <div class="readout">
+    <div class="pct" id="pct">0<span>%</span></div>
+    <div class="count"><b id="done">0</b> <em>/ <span id="tot">0</span> 완료</em></div>
+  </div>
+  <div class="bar"><i id="fill"></i></div>
+</header>
+
+<main>
+  <div id="form">
+    <h2 id="formTitle">문제집 추가</h2>
+    <label class="field"><span>이름</span><input id="fName" type="text" placeholder="예: 업텐션 1" autocomplete="off"></label>
+    <label class="field"><span>문항 · 단원 수</span><input id="fCount" type="number" min="1" max="500" inputmode="numeric" placeholder="70"></label>
+    <div id="formError"></div>
+    <div class="actions">
+      <button type="button" id="fCancel">취소</button>
+      <button type="button" class="primary" id="fSave">추가</button>
+    </div>
+  </div>
+
+  <div id="empty">문제집이 아직 없습니다. 위의 ＋ 를 눌러 첫 권을 추가하세요.</div>
+  <div id="grid" role="group" aria-label="문제 목록"></div>
+  <div id="status">불러오는 중…</div>
+</main>
+
+<footer>
+  <label class="total">문항 수 <input id="totalInput" type="number" min="1" max="500" inputmode="numeric"></label>
+  <div class="links">
+    <button class="txt" id="rename">이름 변경</button>
+    <button class="txt" id="removeBook">이 책 삭제</button>
+  </div>
+</footer>
+
+<script>
+const KEY = "study:workbooks";
+const OLD_KEY = "uptention:progress";
+
+/* Claude 앱에서는 계정 저장소, 웹에 올리면 브라우저 저장소를 씁니다. */
+const store = {
+  async get(k){
+    if (window.storage){ const r = await window.storage.get(k); return r ? r.value : null; }
+    return localStorage.getItem(k);
+  },
+  async set(k, v){
+    if (window.storage) return window.storage.set(k, v);
+    localStorage.setItem(k, v);
+  }
+};
+
+const el = id => document.getElementById(id);
+const shelf = el("shelf"), grid = el("grid"), emptyEl = el("empty");
+const pctEl = el("pct"), doneEl = el("done"), totEl = el("tot"), fillEl = el("fill");
+const labelEl = el("label"), overallEl = el("overall"), statusEl = el("status");
+const totalInput = el("totalInput"), renameBtn = el("rename"), removeBtn = el("removeBook");
+const form = el("form"), formTitle = el("formTitle"), fName = el("fName"), fCount = el("fCount");
+const fSave = el("fSave"), fCancel = el("fCancel"), formError = el("formError");
+
+let books = [];          // [{id, name, total, done:[]}]
+let active = null;       // id
+let sets = {};           // id -> Set
+let mode = null;         // "add" | "edit"
+let removing = false, saveTimer = null;
+
+const uid = () => "b" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const cur = () => books.find(b => b.id === active) || null;
+const stat = b => {
+  const n = [...(sets[b.id] || [])].filter(v => v <= b.total).length;
+  return { n, p: b.total ? Math.round(n / b.total * 100) : 0 };
+};
+
+function render(){
+  // 책 선택 줄
+  shelf.innerHTML = "";
+  books.forEach(b => {
+    const c = document.createElement("button");
+    c.className = "chip"; c.type = "button"; c.dataset.id = b.id;
+    c.setAttribute("role","tab");
+    c.setAttribute("aria-selected", b.id === active ? "true" : "false");
+    c.innerHTML = "";
+    c.append(b.name);
+    const i = document.createElement("i");
+    i.textContent = stat(b).p + "%";
+    c.appendChild(i);
+    shelf.appendChild(c);
+  });
+  const add = document.createElement("button");
+  add.className = "chip add"; add.type = "button"; add.id = "addBook";
+  add.textContent = "＋ 문제집";
+  add.setAttribute("aria-label","문제집 추가");
+  shelf.appendChild(add);
+
+  // 전체 합계
+  if (books.length){
+    const sum = books.reduce((a,b) => { const s = stat(b); return {n:a.n+s.n, t:a.t+b.total}; }, {n:0,t:0});
+    overallEl.textContent = books.length + "권 · 전체 " + (sum.t ? Math.round(sum.n/sum.t*100) : 0) + "%";
+  } else overallEl.textContent = "";
+
+  const b = cur();
+  const hasBook = !!b;
+  emptyEl.classList.toggle("open", !hasBook && !form.classList.contains("open"));
+  grid.style.display = hasBook ? "grid" : "none";
+  document.querySelector("footer").style.display = hasBook ? "flex" : "none";
+
+  if (!hasBook){
+    labelEl.textContent = "—";
+    pctEl.innerHTML = "0<span>%</span>";
+    doneEl.textContent = "0"; totEl.textContent = "0"; fillEl.style.width = "0%";
+    grid.innerHTML = ""; grid.dataset.book = "";
+    return;
+  }
+
+  const { n, p } = stat(b);
+  labelEl.textContent = b.name;
+  totEl.textContent = b.total; totalInput.value = b.total;
+  pctEl.innerHTML = p + "<span>%</span>";
+  doneEl.textContent = n;
+  fillEl.style.width = p + "%";
+
+  if (grid.dataset.book !== b.id || grid.childElementCount !== b.total){
+    grid.dataset.book = b.id;
+    const frag = document.createDocumentFragment();
+    for (let i = 1; i <= b.total; i++){
+      const q = document.createElement("button");
+      q.className = "q"; q.type = "button"; q.dataset.n = i; q.textContent = i;
+      q.setAttribute("aria-label", i + "번");
+      frag.appendChild(q);
+    }
+    grid.innerHTML = ""; grid.appendChild(frag);
+  }
+  const s = sets[b.id];
+  for (const q of grid.children) q.setAttribute("aria-pressed", s.has(+q.dataset.n) ? "true" : "false");
+}
+
+async function load(){
+  try {
+    const raw = await store.get(KEY);
+    if (raw){
+      const v = JSON.parse(raw);
+      books = Array.isArray(v.books) ? v.books : [];
+      active = v.active || (books[0] && books[0].id) || null;
+    }
+    statusEl.textContent = "";
+  } catch (e) { statusEl.textContent = ""; }
+
+  if (!books.length){                       // 예전 업텐션 기록 가져오기
+    try {
+      const old = await store.get(OLD_KEY);
+      if (old){
+        const v = JSON.parse(old);
+        ["1","2"].forEach(k => {
+          const s = v.books && v.books[k];
+          if (s) books.push({ id: uid(), name: "업텐션 " + k, total: Number(s.total)||70, done: (s.done||[]).map(Number) });
+        });
+        active = books[0] ? books[0].id : null;
+        if (books.length) queueSave();
+      }
+    } catch (e) {}
+  }
+
+  sets = {};
+  books.forEach(b => sets[b.id] = new Set(b.done));
+  render();
+  if (!books.length) openForm("add");
+}
+
+function queueSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); }
+
+async function save(){
+  books.forEach(b => b.done = [...(sets[b.id]||[])].sort((x,y) => x-y));
+  try { await store.set(KEY, JSON.stringify({ v:2, active, books })); statusEl.textContent = ""; }
+  catch (e) { statusEl.textContent = "저장에 실패했습니다. 잠시 뒤 다시 눌러 주세요."; }
+}
+
+/* 폼 */
+function openForm(kind){
+  mode = kind;
+  const b = cur();
+  formTitle.textContent = kind === "add" ? "문제집 추가" : "이름 변경";
+  fSave.textContent = kind === "add" ? "추가" : "저장";
+  fCount.parentElement.style.display = kind === "add" ? "block" : "none";
+  fName.value = kind === "edit" && b ? b.name : "";
+  fCount.value = "";
+  formError.textContent = "";
+  form.classList.add("open");
+  emptyEl.classList.remove("open");
+  fName.focus();
+}
+function closeForm(){ mode = null; form.classList.remove("open"); render(); }
+
+fCancel.addEventListener("click", closeForm);
+
+fSave.addEventListener("click", () => {
+  const name = fName.value.trim();
+  if (!name){ formError.textContent = "이름을 입력해 주세요."; return; }
+  if (mode === "edit"){
+    const b = cur(); if (b) b.name = name;
+  } else {
+    const total = parseInt(fCount.value, 10);
+    if (!total || total < 1 || total > 500){ formError.textContent = "문항 수를 1~500 사이로 입력해 주세요."; return; }
+    const b = { id: uid(), name, total, done: [] };
+    books.push(b); sets[b.id] = new Set(); active = b.id;
+  }
+  closeForm(); queueSave();
+  window.scrollTo({ top: 0 });
+});
+
+/* 책 전환 · 추가 */
+shelf.addEventListener("click", e => {
+  const add = e.target.closest("#addBook");
+  if (add){ openForm("add"); return; }
+  const c = e.target.closest(".chip");
+  if (!c || !c.dataset.id) return;
+  active = c.dataset.id;
+  resetRemove(); render(); queueSave();
+});
+
+/* 체크 */
+grid.addEventListener("click", e => {
+  const q = e.target.closest(".q");
+  if (!q) return;
+  const s = sets[active], n = +q.dataset.n;
+  s.has(n) ? s.delete(n) : s.add(n);
+  render(); queueSave();
+});
+
+totalInput.addEventListener("change", () => {
+  const b = cur(); if (!b) return;
+  const v = Math.max(1, Math.min(500, parseInt(totalInput.value, 10) || b.total));
+  b.total = v;
+  sets[b.id] = new Set([...sets[b.id]].filter(n => n <= v));
+  render(); queueSave();
+});
+
+renameBtn.addEventListener("click", () => openForm("edit"));
+
+function resetRemove(){
+  removing = false;
+  removeBtn.textContent = "이 책 삭제";
+  removeBtn.classList.remove("danger");
+}
+removeBtn.addEventListener("click", () => {
+  const b = cur(); if (!b) return;
+  if (!removing){
+    removing = true;
+    removeBtn.textContent = "삭제할까요? 다시 탭";
+    removeBtn.classList.add("danger");
+    setTimeout(() => { if (removing) resetRemove(); }, 4000);
+    return;
+  }
+  resetRemove();
+  delete sets[b.id];
+  books = books.filter(x => x.id !== b.id);
+  active = books[0] ? books[0].id : null;
+  render(); queueSave();
+  if (!books.length) openForm("add");
+});
+
+load();
+</script>
+</body>
+</html>
